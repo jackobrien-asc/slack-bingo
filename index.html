@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ascenda Slack Bingo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Lexend', sans-serif; background: #181C3F; min-height: 100vh; overflow-x: hidden; }
+
+  /* Layout */
+  .page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 20px 16px 40px; position: relative; overflow: hidden; }
+
+  /* Decorative floating elements */
+  .deco { position: absolute; pointer-events: none; }
+  .sparkle-svg { position: absolute; }
+  @keyframes float1 { 0%,100%{ transform: translate(0,0) rotate(0deg); } 50%{ transform: translate(3px,-5px) rotate(8deg); } }
+  @keyframes float2 { 0%,100%{ transform: translate(0,0) rotate(0deg); } 50%{ transform: translate(-4px,4px) rotate(-6deg); } }
+
+  /* BINGO header */
+  .header { position: relative; width: 100%; max-width: 580px; text-align: center; margin-bottom: 12px; }
+  .header h1 {
+    font-size: clamp(72px, 18vw, 130px); font-weight: 900; color: rgba(255,255,255,0.14);
+    letter-spacing: clamp(8px, 3vw, 20px); line-height: 1; text-transform: uppercase; user-select: none;
+  }
+  .edition-badge {
+    position: absolute; right: clamp(-10px, 2vw, 10px); bottom: clamp(-5px, 1vw, 5px);
+    background: #ED5E6F; color: #FFF; padding: 8px 24px; border-radius: 4px;
+    font-size: clamp(12px, 2.5vw, 17px); font-weight: 600; transform: rotate(-6deg);
+    box-shadow: 0 4px 16px rgba(237,94,111,0.3); white-space: nowrap;
+  }
+  .edition-badge .badge-sparkle { position: absolute; top: -6px; right: -4px; }
+
+  /* Progress bar */
+  .progress { color: #9093AC; font-size: 12px; font-weight: 400; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+  .progress .bingo-count { color: #ED5E6F; font-weight: 600; }
+  .progress .sep { opacity: 0.3; }
+  .reset-btn { background: none; border: none; color: #05A0D1; cursor: pointer; font-family: 'Lexend', sans-serif; font-size: 12px; padding: 0; font-weight: 500; }
+
+  /* Banners */
+  .banner {
+    color: #FFF; padding: 10px 32px; border-radius: 8px; font-size: 18px; font-weight: 700;
+    margin-bottom: 14px; letter-spacing: 3px; text-transform: uppercase;
+    animation: bannerPop 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .banner.bingo { background: linear-gradient(135deg, #ED5E6F, #7400CF); }
+  .banner.mega {
+    position: relative; padding: 16px 48px; border-radius: 12px;
+    font-size: clamp(20px, 5vw, 28px); font-weight: 900; letter-spacing: 5px;
+    background: linear-gradient(90deg, #ED5E6F, #7400CF, #05A0D1, #FFD700, #ED5E6F);
+    background-size: 300% 100%;
+    animation: bannerPop 0.5s cubic-bezier(0.34,1.56,0.64,1), megaShimmer 3s linear infinite, megaPulse 1.5s ease-in-out infinite 0.5s;
+    box-shadow: 0 0 30px 6px rgba(237,94,111,0.3); overflow: hidden;
+  }
+  .mega-shine {
+    position: absolute; inset: 0; border-radius: 12px;
+    background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.25) 50%, transparent 60%);
+    background-size: 200% 100%; animation: megaShimmer 2s linear infinite;
+  }
+  .mega-text { position: relative; z-index: 1; }
+  .encourage { color: #FFF; font-size: 13px; font-weight: 400; margin-bottom: 14px; margin-top: -4px; opacity: 0.7; text-align: center; }
+  .banner-wrap { display: none; }
+  .banner-wrap.visible { display: block; }
+
+  /* Grid */
+  .grid {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: clamp(5px, 1.2vw, 8px); width: 100%; max-width: 580px;
+  }
+  .tile {
+    position: relative; border-radius: 6px;
+    padding: clamp(8px, 2vw, 14px) clamp(6px, 1.2vw, 10px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; cursor: pointer; user-select: none;
+    min-height: clamp(80px, 18vw, 110px); aspect-ratio: 1 / 1.05;
+    transition: all 0.25s ease; border: 2.5px solid transparent;
+    background: #9093AC;
+  }
+  .tile:hover { transform: scale(1.03); }
+  .tile.free { background: #FFF; cursor: default; }
+  .tile.free:hover { transform: none; }
+  .tile.marked { background: #FEFAFB; border-color: #ED5E6F; }
+  .tile.winning { background: #ED5E6F; border-color: #ED5E6F; animation: winPulse 1.8s ease-in-out infinite; }
+  .tile-text { font-size: clamp(9px, 1.8vw, 12px); font-weight: 500; color: #22285A; line-height: 1.35; transition: color 0.25s ease; }
+  .tile.winning .tile-text { color: #FFF; }
+  .free-label { font-size: clamp(11px, 2.2vw, 14px); font-weight: 600; color: #ED5E6F; }
+
+  /* Corner badge */
+  .corner-badge {
+    position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 50%;
+    background: #ED5E6F; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(237,94,111,0.35); animation: badgePop 0.3s cubic-bezier(0.34,1.56,0.64,1); z-index: 2;
+  }
+  .corner-badge.winning-badge { background: #FFF; box-shadow: 0 0 8px rgba(255,255,255,0.6); }
+
+  .footer { color: #9093AC; font-size: 11px; margin-top: 24px; opacity: 0.5; font-weight: 300; }
+
+  /* Celebration overlay */
+  .celebration { position: fixed; inset: 0; pointer-events: none; z-index: 1000; overflow: hidden; }
+  .particle { position: absolute; top: -12px; }
+  .burst-particle { position: absolute; border-radius: 50%; opacity: 0; }
+  .sparkle-burst { position: absolute; opacity: 0; }
+
+  /* Keyframes */
+  @keyframes badgePop { 0%{ transform: scale(0); opacity: 0; } 60%{ transform: scale(1.2); } 100%{ transform: scale(1); opacity: 1; } }
+  @keyframes confettiFall {
+    0%{ transform: translateY(0) translateX(0) rotate(0deg); opacity: 1; }
+    100%{ transform: translateY(100vh) translateX(var(--drift)) rotate(720deg); opacity: 0; }
+  }
+  @keyframes winPulse {
+    0%,100%{ box-shadow: 0 0 0 0 rgba(237,94,111,0); }
+    50%{ box-shadow: 0 0 16px 3px rgba(237,94,111,0.3); }
+  }
+  @keyframes bannerPop { 0%{ transform: scale(0.8) rotate(-2deg); opacity: 0; } 50%{ transform: scale(1.05) rotate(1deg); } 100%{ transform: scale(1) rotate(0deg); opacity: 1; } }
+  @keyframes megaPulse { 0%,100%{ transform: scale(1); } 50%{ transform: scale(1.04); } }
+  @keyframes megaShimmer { 0%{ background-position: -200% center; } 100%{ background-position: 200% center; } }
+  @keyframes burstOut {
+    0%{ transform: translate(0,0) scale(1); opacity: 1; }
+    100%{ transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+  @keyframes sparkleBurst {
+    0%{ transform: scale(0) rotate(0deg); opacity: 0; }
+    30%{ transform: scale(1.3) rotate(20deg); opacity: 1; }
+    100%{ transform: scale(0) rotate(45deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <!-- Decorative elements -->
+  <svg class="sparkle-svg" width="14" height="14" viewBox="0 0 24 24" style="top:6%;left:8%;animation:float1 4s ease-in-out infinite"><path d="M12 0L13.5 9.5L24 12L13.5 14.5L12 24L10.5 14.5L0 12L10.5 9.5Z" fill="rgba(255,255,255,0.65)"/></svg>
+  <svg class="sparkle-svg" width="11" height="11" viewBox="0 0 24 24" style="top:4%;right:5%;animation:float2 3.5s ease-in-out infinite"><path d="M12 0L13.5 9.5L24 12L13.5 14.5L12 24L10.5 14.5L0 12L10.5 9.5Z" fill="rgba(255,255,255,0.5)"/></svg>
+  <svg class="sparkle-svg" width="8" height="8" viewBox="0 0 24 24" style="top:9%;right:13%;animation:float1 5s ease-in-out infinite 0.5s"><path d="M12 0L13.5 9.5L24 12L13.5 14.5L12 24L10.5 14.5L0 12L10.5 9.5Z" fill="rgba(255,255,255,0.35)"/></svg>
+  <svg class="deco" width="36" height="48" viewBox="0 0 36 48" style="left:3%;top:31%;opacity:0.3;animation:float2 6s ease-in-out infinite"><path d="M28 4 C8 4, 4 18, 14 24 C24 30, 6 36, 6 46" stroke="#05A0D1" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+  <div class="deco" style="left:5%;top:44%;width:5px;height:5px;border-radius:50%;background:rgba(5,160,209,0.3);animation:float1 5s ease-in-out infinite 1s"></div>
+  <div class="deco" style="right:4%;top:55%;width:5px;height:5px;border-radius:50%;background:rgba(237,94,111,0.45);animation:float2 4s ease-in-out infinite"></div>
+  <div class="deco" style="left:5%;bottom:14%;width:7px;height:7px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.2)"></div>
+  <svg class="deco" width="18" height="26" viewBox="0 0 18 26" style="left:8%;bottom:5%;opacity:0.45;animation:float1 4s ease-in-out infinite 0.3s"><path d="M9 0 L2 13 L9 26" stroke="#7400CF" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg class="deco" width="14" height="14" viewBox="0 0 14 14" style="right:6%;bottom:4%;opacity:0.45"><path d="M0 7 L7 0 L14 7" stroke="#ED5E6F" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+
+  <!-- Header -->
+  <div class="header">
+    <h1>BINGO</h1>
+    <div class="edition-badge">
+      Ascenda Slack edition
+      <svg class="badge-sparkle" width="10" height="10" viewBox="0 0 24 24"><path d="M12 0L13.5 9.5L24 12L13.5 14.5L12 24L10.5 14.5L0 12L10.5 9.5Z" fill="rgba(255,255,255,0.8)"/></svg>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress">
+    <span id="stamp-count">0/24 stamped</span>
+    <span class="sep" id="bingo-sep" style="display:none">·</span>
+    <span class="bingo-count" id="bingo-label" style="display:none"></span>
+    <span class="sep">·</span>
+    <button class="reset-btn" onclick="resetCard()">Reset card</button>
+  </div>
+
+  <!-- Banners -->
+  <div class="banner-wrap" id="bingo-banner-wrap">
+    <div class="banner bingo">🎉 BINGO! 🎉</div>
+  </div>
+  <div class="banner-wrap" id="encourage-wrap">
+    <p class="encourage" id="encourage-text"></p>
+  </div>
+  <div class="banner-wrap" id="mega-banner-wrap">
+    <div class="banner mega">
+      <div class="mega-shine"></div>
+      <span class="mega-text">🏆 FULL CARD! 🏆</span>
+    </div>
+  </div>
+
+  <!-- Grid -->
+  <div class="grid" id="grid"></div>
+
+  <p class="footer">Click squares to stamp · Get 5 in a row for BINGO</p>
+</div>
+
+<!-- Celebration container -->
+<div class="celebration" id="celebration"></div>
+
+<script>
+const ASCENDA_A = `<svg viewBox="0 0 1080 1053" width="SIZE" height="SIZE"><path fill="COLOR" d="M460.7,0L0,1053c130,0,195,0,195,0c248.7,0,438.4-81.1,569.2-243.4L864.6,1053H1080L623.8,0H460.7z M503.2,824.5c-78.1,43.7-164,64.8-257.8,63.5l291.9-665.6l155.8,411.3C644.6,717.3,581.3,780.9,503.2,824.5z"/></svg>`;
+
+const SQUARES = [
+  "Added a Slack profile picture",
+  "Updated my status to show upcoming leave dates",
+  "@mentioned someone to ensure they get notified of your message",
+  "Muted a noisy channel to reduce notifications",
+  'Used the "Remind me" function',
+  "Replied in a thread instead of cluttering the main channel",
+  "Included a TL;DR on a long message",
+  "Archived a dead channel",
+  "Posted updates in a channel instead of group DMs",
+  "Posted something in a public channel",
+  "Sent one clear message instead of 10",
+  "Edited a message to fix a typo right after I sent it",
+  "Free space!",
+  "Unpinned something ancient",
+  "Formatted a message beautifully for easier reading",
+  "Used Slack's Split View",
+  "Pinned useful messages in the channel",
+  "Searched before asking a question & found answer",
+  "Dropped an emoji react instead of one word response",
+  'Led with a full message, not just "hey!"',
+  'Used "Save for later" and actually looked at it again',
+  "Used a search operator like from:, in:, or has:link",
+  "Gave someone a Taco in an appreciation channel!",
+  '"Also send to channel" from a thread to surface a key decision',
+  "Left a channel I realized I never read",
+];
+
+const FREE = 12;
+const marked = Array(25).fill(false);
+marked[FREE] = true;
+let prevLineCount = 0;
+let bingoCount = 0;
+let celebrationTimer = null;
+
+// Winning lines
+const LINES = [];
+for (let i = 0; i < 5; i++) {
+  LINES.push([0,1,2,3,4].map(j => i*5+j));
+  LINES.push([0,1,2,3,4].map(j => j*5+i));
+}
+LINES.push([0,6,12,18,24]);
+LINES.push([4,8,12,16,20]);
+
+function makeAscendaA(size, color) {
+  return ASCENDA_A.replace('SIZE', size).replaceAll('SIZE', size).replace('COLOR', color);
+}
+
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  SQUARES.forEach((text, idx) => {
+    const tile = document.createElement('div');
+    tile.className = 'tile' + (idx === FREE ? ' free' : '');
+    tile.dataset.idx = idx;
+    if (idx === FREE) {
+      tile.innerHTML = makeAscendaA(56, '#22285A') + '<span class="free-label">Free space!</span>';
+    } else {
+      tile.innerHTML = '<span class="tile-text">' + text + '</span>';
+      tile.addEventListener('click', () => toggle(idx));
+    }
+    grid.appendChild(tile);
+  });
+}
+
+function toggle(idx) {
+  if (idx === FREE) return;
+  marked[idx] = !marked[idx];
+  updateUI();
+}
+
+function getWinState() {
+  let count = 0;
+  const ws = new Set();
+  for (const line of LINES) {
+    if (line.every(i => marked[i])) {
+      count++;
+      line.forEach(i => ws.add(i));
+    }
+  }
+  return { count, ws };
+}
+
+function updateUI() {
+  const { count: lineCount, ws } = getWinState();
+  const stampCount = marked.filter(Boolean).length - 1;
+  const isFullCard = marked.every(Boolean);
+
+  // Update tiles
+  document.querySelectorAll('.tile').forEach(tile => {
+    const idx = parseInt(tile.dataset.idx);
+    if (idx === FREE) return;
+    const isMarked = marked[idx];
+    const isWin = ws.has(idx);
+
+    tile.className = 'tile' + (isMarked ? (isWin ? ' winning' : ' marked') : '');
+
+    // Corner badge
+    const existingBadge = tile.querySelector('.corner-badge');
+    if (isMarked) {
+      if (!existingBadge) {
+        const badge = document.createElement('div');
+        badge.className = 'corner-badge' + (isWin ? ' winning-badge' : '');
+        badge.innerHTML = makeAscendaA(12, isWin ? '#ED5E6F' : '#FFFFFF');
+        tile.appendChild(badge);
+      } else {
+        existingBadge.className = 'corner-badge' + (isWin ? ' winning-badge' : '');
+        existingBadge.innerHTML = makeAscendaA(12, isWin ? '#ED5E6F' : '#FFFFFF');
+      }
+    } else if (existingBadge) {
+      existingBadge.remove();
+    }
+  });
+
+  // Progress
+  document.getElementById('stamp-count').textContent = stampCount + '/24 stamped';
+  bingoCount = lineCount;
+
+  const bingoSep = document.getElementById('bingo-sep');
+  const bingoLabel = document.getElementById('bingo-label');
+  if (lineCount > 0) {
+    bingoSep.style.display = '';
+    bingoLabel.style.display = '';
+    bingoLabel.textContent = lineCount + ' bingo' + (lineCount > 1 ? 's' : '') + '!';
+  } else {
+    bingoSep.style.display = 'none';
+    bingoLabel.style.display = 'none';
+  }
+
+  // Banners
+  const bingoBanner = document.getElementById('bingo-banner-wrap');
+  const megaBanner = document.getElementById('mega-banner-wrap');
+  const encourageWrap = document.getElementById('encourage-wrap');
+  const encourageText = document.getElementById('encourage-text');
+
+  if (isFullCard) {
+    bingoBanner.classList.remove('visible');
+    encourageWrap.classList.remove('visible');
+    megaBanner.classList.add('visible');
+  } else if (lineCount > 0) {
+    megaBanner.classList.remove('visible');
+    bingoBanner.classList.add('visible');
+    encourageWrap.classList.add('visible');
+    if (stampCount < 10) {
+      encourageText.textContent = "Keep going — fill the whole card for a mega celebration!";
+    } else if (stampCount < 18) {
+      encourageText.textContent = (24 - stampCount) + " squares to go — can you complete the full card?";
+    } else {
+      encourageText.textContent = "Only " + (24 - stampCount) + " left! So close to a full card!";
+    }
+  } else {
+    bingoBanner.classList.remove('visible');
+    megaBanner.classList.remove('visible');
+    encourageWrap.classList.remove('visible');
+  }
+
+  // Celebrations
+  if (lineCount > prevLineCount) {
+    if (celebrationTimer) clearTimeout(celebrationTimer);
+    if (isFullCard) {
+      showMegaCelebration();
+      celebrationTimer = setTimeout(clearCelebration, 7000);
+    } else {
+      showConfetti();
+      celebrationTimer = setTimeout(clearCelebration, 3500);
+    }
+  }
+  prevLineCount = lineCount;
+}
+
+function clearCelebration() {
+  document.getElementById('celebration').innerHTML = '';
+}
+
+function showConfetti() {
+  const el = document.getElementById('celebration');
+  el.innerHTML = '';
+  const colors = ['#ED5E6F','#05A0D1','#7400CF','#22285A','#FFFFFF'];
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 4 + Math.random() * 7;
+    const dur = 1.5 + Math.random() * 1.5;
+    const delay = Math.random() * 0.5;
+    const drift = (Math.random() - 0.5) * 140;
+    const rot = Math.random() * 360;
+    p.style.cssText = `
+      position:absolute; top:-12px;
+      left:${Math.random()*100}%;
+      width:${size}px; height:${size*1.3}px;
+      background:${colors[i%colors.length]};
+      border-radius:${size>7?'50%':'1px'};
+      transform:rotate(${rot}deg);
+      animation:confettiFall ${dur}s ease-in ${delay}s forwards;
+      --drift:${drift}px;
+    `;
+    el.appendChild(p);
+  }
+}
+
+function showMegaCelebration() {
+  const el = document.getElementById('celebration');
+  el.innerHTML = '';
+
+  const colors8 = ['#ED5E6F','#05A0D1','#7400CF','#FFFFFF','#FFD700','#22285A','#FF8C42','#00E5A0'];
+  const colors5 = ['#ED5E6F','#7400CF','#FFD700','#FFFFFF','#05A0D1'];
+  const colors3 = ['#FFD700','#FFFFFF','#ED5E6F'];
+  const shapes = ['50%','1px','2px','50%'];
+
+  // Wave 1
+  for (let i = 0; i < 50; i++) addParticle(el, colors8[i%8], Math.random()*0.6, 2+Math.random()*2, shapes[i%4]);
+  // Wave 2
+  for (let i = 0; i < 35; i++) addParticle(el, colors5[i%5], 1.5+Math.random()*0.8, 2+Math.random()*2, shapes[i%4]);
+  // Wave 3
+  for (let i = 0; i < 25; i++) addParticle(el, colors3[i%3], 3+Math.random()*0.8, 1.5+Math.random()*1.5, shapes[i%4]);
+
+  // Firework bursts
+  const bursts = [{cx:25,cy:30,d:0.3},{cx:75,cy:25,d:0.9},{cx:50,cy:45,d:1.5}];
+  bursts.forEach(b => {
+    for (let i = 0; i < 12; i++) {
+      const angle = (i/12)*360;
+      const rad = angle * Math.PI / 180;
+      const dist = 80 + Math.random()*120;
+      const bp = document.createElement('div');
+      const sz = 3 + Math.random()*5;
+      const bDur = 0.8+Math.random()*0.6;
+      const bDelay = b.d+Math.random()*0.15;
+      const tx = Math.cos(rad)*dist;
+      const ty = Math.sin(rad)*dist;
+      bp.style.cssText = `
+        position:absolute; border-radius:50%; opacity:0;
+        left:${b.cx}%; top:${b.cy}%;
+        width:${sz}px; height:${sz}px;
+        background:${colors5[i%5]};
+        box-shadow:0 0 ${sz*2}px ${colors5[i%5]};
+        animation:burstOut ${bDur}s ease-out ${bDelay}s forwards;
+        --tx:${tx}px; --ty:${ty}px;
+      `;
+      el.appendChild(bp);
+    }
+  });
+
+  // Gold sparkle pops
+  [{l:'20%',t:'20%',d:'0.2s',s:40},{l:'75%',t:'18%',d:'0.8s',s:32},{l:'50%',t:'40%',d:'1.4s',s:44}].forEach(s => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('width',s.s);svg.setAttribute('height',s.s);svg.setAttribute('viewBox','0 0 24 24');
+    svg.classList.add('sparkle-burst');
+    svg.style.cssText = `position:absolute;opacity:0;left:${s.l};top:${s.t};animation:sparkleBurst 0.8s ease-out ${s.d} forwards;`;
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d','M12 0L13.5 9.5L24 12L13.5 14.5L12 24L10.5 14.5L0 12L10.5 9.5Z');
+    path.setAttribute('fill','#FFD700');
+    svg.appendChild(path);el.appendChild(svg);
+  });
+}
+
+function addParticle(parent, color, delay, duration, borderRadius) {
+  const p = document.createElement('div');
+  const size = 4 + Math.random()*8;
+  const drift = (Math.random()-0.5)*180;
+  const rot = Math.random()*360;
+  p.style.cssText = `
+    position:absolute; top:-12px;
+    left:${Math.random()*100}%;
+    width:${size}px; height:${size*1.2}px;
+    background:${color}; border-radius:${borderRadius};
+    transform:rotate(${rot}deg);
+    animation:confettiFall ${duration}s ease-in ${delay}s forwards;
+    --drift:${drift}px;
+  `;
+  parent.appendChild(p);
+}
+
+function resetCard() {
+  marked.fill(false);
+  marked[FREE] = true;
+  prevLineCount = 0;
+  bingoCount = 0;
+  if (celebrationTimer) clearTimeout(celebrationTimer);
+  clearCelebration();
+  updateUI();
+}
+
+// Init
+buildGrid();
+updateUI();
+</script>
+</body>
+</html>
